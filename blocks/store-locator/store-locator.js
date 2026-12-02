@@ -16,8 +16,8 @@
 
 function getActionsBaseUrl() {
   return (
-    (window.retailCompassConfig && window.retailCompassConfig.actionsBaseUrl) ||
-    'https://<namespace>.adobeioruntime.net/api/v1/web/retail-compass'
+    (window.retailCompassConfig && window.retailCompassConfig.actionsBaseUrl)
+    || 'https://<namespace>.adobeioruntime.net/api/v1/web/retail-compass'
   );
 }
 
@@ -121,6 +121,7 @@ export default async function decorate(block) {
     if (clearBtn) {
       clearBtn.addEventListener('click', () => {
         localStorage.removeItem(STORAGE_KEY);
+        document.dispatchEvent(new CustomEvent('retail-compass:store-cleared'));
         renderSelectedBanner();
       });
     }
