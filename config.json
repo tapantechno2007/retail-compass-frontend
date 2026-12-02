@@ -1,7 +1,7 @@
 {
   "public": {
     "default": {
-      "commerce-endpoint": "https://na1.api.commerce.adobe.com/6CvunMgvXHN3QsELj2ToMJ/graphql",
+      "commerce-endpoint": "https://na1-sandbox.api.commerce.adobe.com/LjYbpaBoM5LGcG73fxfLKq/graphql",
       "headers": {
         "all": {
           "Store": "default"
@@ -19,7 +19,7 @@
       "analytics": {
         "base-currency-code": "USD",
         "environment": "Testing",
-        "environment-id": "6CvunMgvXHN3QsELj2ToMJ",
+        "environment-id": "LjYbpaBoM5LGcG73fxfLKq",
         "store-code": "main_website_store",
         "store-id": "main_website_store",
         "store-name": "Default Store View",
