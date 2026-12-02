@@ -14,6 +14,7 @@ import {
 } from '../../scripts/commerce.js';
 
 import renderSellerAssistedBuyingBanner from './renderSellerAssistedBuyingBanner.js';
+import { initStoreIndicator } from '../../scripts/store-indicator.js';
 
 // media query match that indicates mobile/tablet width
 const isDesktop = window.matchMedia('(min-width: 900px)');
@@ -234,6 +235,9 @@ export default async function decorate(block) {
   }
 
   const navTools = nav.querySelector('.nav-tools');
+
+  /** Retail Compass: selected store indicator */
+  initStoreIndicator(navTools);
 
   /** Wishlist */
   const wishlist = document.createRange().createContextualFragment(`

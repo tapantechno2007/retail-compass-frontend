@@ -16,6 +16,9 @@ import {
   validateForms,
 } from '@dropins/storefront-checkout/lib/utils.js';
 
+// Retail Compass: store pickup at checkout
+import * as checkoutApi from '@dropins/storefront-checkout/api.js';
+
 // Payment Services Dropin
 import * as paymentsApi from '@dropins/storefront-payment-services/api.js';
 
@@ -66,6 +69,7 @@ import {
 } from './constants.js';
 
 import { rootLink } from '../../scripts/commerce.js';
+import { renderStorePickupOption, linkOrderToRetailer } from '../../scripts/checkout-store-pickup.js';
 
 // Initializers
 import '../../scripts/initializers/account.js';
@@ -230,6 +234,14 @@ export default async function decorate(block) {
     renderGiftOptions($giftOptions),
   ]);
 
+  // Retail Compass: "Pick up at <store>" option, rendered right after the shipping methods
+  const $storePickup = document.createElement('div');
+  $storePickup.className = 'retail-compass-pickup';
+  $delivery.after($storePickup);
+  renderStorePickupOption($storePickup, checkoutApi, null).catch((error) => {
+    console.warn('Retail Compass: could not render store pickup option', error);
+  });
+
   async function initializeCheckout(data) {
     await initReCaptcha(0);
     if (data.isGuest) await displayGuestAddressForms(data);
@@ -316,6 +328,13 @@ export default async function decorate(block) {
     // Clear address form data
     sessionStorage.removeItem(SHIPPING_ADDRESS_DATA_KEY);
     sessionStorage.removeItem(BILLING_ADDRESS_DATA_KEY);
+
+    // Retail Compass: record (order -> store, pickup date) when pickup was chosen.
+    // Must run before renderCheckoutSuccess, which replaces the checkout DOM.
+    const pickupChosen = document.querySelector('.store-pickup-option input[type="radio"]:checked');
+    if (pickupChosen && orderData?.number) {
+      await linkOrderToRetailer(orderData.number);
+    }
 
     const url = buildOrderDetailsUrl(orderData);
 
