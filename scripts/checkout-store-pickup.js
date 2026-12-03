@@ -54,101 +54,59 @@ export async function fetchSelectedRetailerDetails() {
   return retailer;
 }
 
+export const PICKUP_CARRIER_CODE = 'retailcompass_storedelivery';
+
 /**
- * Renders the "Pick up in store" option into the checkout UI and wires it to
- * checkoutApi.setShippingAddress, following Adobe's documented BOPIS pattern.
+ * Renders the selected-store panel (store name/address + pickup date) for the
+ * "Store Pickup" shipping method.
  *
- * @param {HTMLElement} container - where to render the pickup option UI
- * @param {object} checkoutApi - the checkout drop-in's API object, already in scope
- *                                inside commerce-checkout.js
- * @param {object} cartApi - the cart drop-in's API object (for billing name/phone fallback)
+ * The shipping method itself is offered by the carrier's get_rates webhook and is picked in
+ * the checkout drop-in's normal shipping-methods list. This panel only appears while that
+ * method is the selected one, so there is a single source of truth for the shipping choice.
+ *
+ * @param {HTMLElement} container - where to render the panel
+ * @returns {Promise<{setActive: (active: boolean) => void}>} call setActive(true) when the
+ *   Store Pickup shipping method is the selected one, false otherwise
  */
-export async function renderStorePickupOption(
-  container,
-  checkoutApi,
-  cartApi,
-  shippingContainer = null,
-) {
+export async function renderStorePickupOption(container) {
   const retailer = await fetchSelectedRetailerDetails();
 
   const wrapper = document.createElement('div');
   wrapper.className = 'store-pickup-option';
-
-  if (!retailer) {
-    wrapper.innerHTML = '<p>No store selected. <a href="/store-locator">Choose a pickup store</a> to enable in-store pickup.</p>';
-    container.appendChild(wrapper);
-    return;
-  }
-
-  wrapper.innerHTML = `
-    <label class="store-pickup-radio">
-      <input type="radio" name="delivery-method" value="pickup" />
-      Pick up at ${retailer.name} — ${retailer.street}, ${retailer.city}
-    </label>
-    <label class="store-pickup-date-label" style="display:none">
-      Pickup date
-      <input type="date" class="store-pickup-date" min="${new Date().toISOString().slice(0, 10)}" />
-    </label>
-  `;
+  wrapper.dataset.active = 'false';
+  wrapper.hidden = true;
   container.appendChild(wrapper);
 
-  const radio = wrapper.querySelector('input[type="radio"]');
-  const dateLabel = wrapper.querySelector('.store-pickup-date-label');
-  const dateInput = wrapper.querySelector('.store-pickup-date');
+  const message = document.createElement('p');
+  const dateLabel = document.createElement('label');
+  dateLabel.className = 'store-pickup-date-label';
+  const dateInput = document.createElement('input');
+  dateInput.type = 'date';
+  dateInput.className = 'store-pickup-date';
+  dateInput.min = new Date().toISOString().slice(0, 10);
+  dateLabel.append('Pickup date ', dateInput);
 
-  // The checkout drop-in renders its own shipping-method radios. Keep the two mutually
-  // exclusive so the shopper never sees "Flat Rate" and "Pick up" both selected.
-  if (shippingContainer) {
-    shippingContainer.addEventListener('change', (e) => {
-      if (e.target.matches('input[type="radio"]') && radio.checked) {
-        radio.checked = false;
-        dateLabel.style.display = 'none';
-        delete wrapper.dataset.pickupDate;
-      }
+  if (retailer) {
+    message.textContent = `Pick up at ${retailer.name} \u2014 ${retailer.street}, ${retailer.city}`;
+    wrapper.append(message, dateLabel);
+    dateInput.addEventListener('change', () => {
+      wrapper.dataset.pickupDate = dateInput.value;
     });
+  } else {
+    message.append('No store selected. ');
+    const link = document.createElement('a');
+    link.href = '/store-locator';
+    link.textContent = 'Choose a pickup store';
+    message.append(link, ' to collect your order.');
+    wrapper.append(message);
   }
 
-  radio.addEventListener('change', async () => {
-    if (!radio.checked) return;
-    dateLabel.style.display = 'block';
-    if (shippingContainer) {
-      shippingContainer.querySelectorAll('input[type="radio"]').forEach((r) => {
-        r.checked = false;
-      });
-    }
-
-    // Billing name/phone fallback, same reasoning as the original QuoteSubmit observer:
-    // the retailer's own address record has no firstname/lastname/telephone.
-    const billing = (cartApi && (await cartApi.getBillingAddress?.())) || {};
-
-    await checkoutApi.setShippingAddress({
-      address: {
-        firstname: billing.firstname || 'Store',
-        lastname: billing.lastname || 'Pickup',
-        telephone: billing.telephone || retailer.contactPhone || '',
-        street: [retailer.street],
-        city: retailer.city,
-        region: retailer.region,
-        // NOTE: verify the exact field name expected here (region_id vs regionId) against
-        // your installed @dropins/storefront-checkout version's AddressInput shape.
-        region_id: retailer.regionId,
-        postcode: retailer.postcode,
-        country_code: retailer.country,
-        company: retailer.name,
-      },
-    });
-
-    // Cart-level persistence of the selected store, so it survives into order placement
-    // and a later admin/CS lookup - the decision made in this project's migration plan.
-    // NOTE: confirm the exact mutation/field your Commerce GraphQL schema exposes for
-    // custom cart attributes (this varies by Commerce version/extension); this is the
-    // logical place to call it once confirmed.
-    // e.g. await checkoutApi.fetchGraphQl(`mutation { setCartCustomAttribute(...) }`);
-  });
-
-  dateInput.addEventListener('change', () => {
-    wrapper.dataset.pickupDate = dateInput.value;
-  });
+  return {
+    setActive(active) {
+      wrapper.dataset.active = active ? 'true' : 'false';
+      wrapper.hidden = !active;
+    },
+  };
 }
 
 /**
