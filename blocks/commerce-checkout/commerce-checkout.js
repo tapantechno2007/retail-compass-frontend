@@ -16,9 +16,6 @@ import {
   validateForms,
 } from '@dropins/storefront-checkout/lib/utils.js';
 
-// Retail Compass: store pickup at checkout
-import * as checkoutApi from '@dropins/storefront-checkout/api.js';
-
 // Payment Services Dropin
 import * as paymentsApi from '@dropins/storefront-payment-services/api.js';
 
@@ -69,7 +66,7 @@ import {
 } from './constants.js';
 
 import { rootLink } from '../../scripts/commerce.js';
-import { renderStorePickupOption, linkOrderToRetailer } from '../../scripts/checkout-store-pickup.js';
+import { renderStorePickupOption, linkOrderToRetailer, PICKUP_CARRIER_CODE } from '../../scripts/checkout-store-pickup.js';
 
 // Initializers
 import '../../scripts/initializers/account.js';
@@ -234,13 +231,22 @@ export default async function decorate(block) {
     renderGiftOptions($giftOptions),
   ]);
 
-  // Retail Compass: "Pick up at <store>" option, rendered right after the shipping methods
+  // Retail Compass: store + pickup-date panel, shown while "Store Pickup" is the selected method
   const $storePickup = document.createElement('div');
   $storePickup.className = 'retail-compass-pickup';
   $delivery.after($storePickup);
-  renderStorePickupOption($storePickup, checkoutApi, null, $delivery).catch((error) => {
-    console.warn('Retail Compass: could not render store pickup option', error);
+  let storePickupPanel = null;
+  const updateStorePickupPanel = (values) => {
+    const carrierCode = values?.selectedShippingMethod?.carrier?.code;
+    storePickupPanel?.setActive(carrierCode === PICKUP_CARRIER_CODE);
+  };
+  renderStorePickupOption($storePickup).then((panel) => {
+    storePickupPanel = panel;
+    updateStorePickupPanel(events.lastPayload('checkout/values'));
+  }).catch((error) => {
+    console.warn('Retail Compass: could not render store pickup panel', error);
   });
+  events.on('checkout/values', updateStorePickupPanel);
 
   async function initializeCheckout(data) {
     await initReCaptcha(0);
@@ -331,7 +337,7 @@ export default async function decorate(block) {
 
     // Retail Compass: record (order -> store, pickup date) when pickup was chosen.
     // Must run before renderCheckoutSuccess, which replaces the checkout DOM.
-    const pickupChosen = document.querySelector('.store-pickup-option input[type="radio"]:checked');
+    const pickupChosen = document.querySelector('.store-pickup-option[data-active="true"]');
     if (pickupChosen && orderData?.number) {
       await linkOrderToRetailer(orderData.number);
     }
