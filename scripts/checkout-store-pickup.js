@@ -27,8 +27,8 @@
 
 function getActionsBaseUrl() {
   return (
-    (window.retailCompassConfig && window.retailCompassConfig.actionsBaseUrl) ||
-    'https://<namespace>.adobeioruntime.net/api/v1/web/retail-compass'
+    (window.retailCompassConfig && window.retailCompassConfig.actionsBaseUrl)
+    || 'https://<namespace>.adobeioruntime.net/api/v1/web/retail-compass'
   );
 }
 
@@ -63,7 +63,12 @@ export async function fetchSelectedRetailerDetails() {
  *                                inside commerce-checkout.js
  * @param {object} cartApi - the cart drop-in's API object (for billing name/phone fallback)
  */
-export async function renderStorePickupOption(container, checkoutApi, cartApi) {
+export async function renderStorePickupOption(
+  container,
+  checkoutApi,
+  cartApi,
+  shippingContainer = null,
+) {
   const retailer = await fetchSelectedRetailerDetails();
 
   const wrapper = document.createElement('div');
@@ -91,9 +96,26 @@ export async function renderStorePickupOption(container, checkoutApi, cartApi) {
   const dateLabel = wrapper.querySelector('.store-pickup-date-label');
   const dateInput = wrapper.querySelector('.store-pickup-date');
 
+  // The checkout drop-in renders its own shipping-method radios. Keep the two mutually
+  // exclusive so the shopper never sees "Flat Rate" and "Pick up" both selected.
+  if (shippingContainer) {
+    shippingContainer.addEventListener('change', (e) => {
+      if (e.target.matches('input[type="radio"]') && radio.checked) {
+        radio.checked = false;
+        dateLabel.style.display = 'none';
+        delete wrapper.dataset.pickupDate;
+      }
+    });
+  }
+
   radio.addEventListener('change', async () => {
     if (!radio.checked) return;
     dateLabel.style.display = 'block';
+    if (shippingContainer) {
+      shippingContainer.querySelectorAll('input[type="radio"]').forEach((r) => {
+        r.checked = false;
+      });
+    }
 
     // Billing name/phone fallback, same reasoning as the original QuoteSubmit observer:
     // the retailer's own address record has no firstname/lastname/telephone.

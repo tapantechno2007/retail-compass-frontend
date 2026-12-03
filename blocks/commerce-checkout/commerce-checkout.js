@@ -238,7 +238,7 @@ export default async function decorate(block) {
   const $storePickup = document.createElement('div');
   $storePickup.className = 'retail-compass-pickup';
   $delivery.after($storePickup);
-  renderStorePickupOption($storePickup, checkoutApi, null).catch((error) => {
+  renderStorePickupOption($storePickup, checkoutApi, null, $delivery).catch((error) => {
     console.warn('Retail Compass: could not render store pickup option', error);
   });
 
